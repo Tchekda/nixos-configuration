@@ -1,8 +1,25 @@
-{ lib, ... }:
+{ lib, pkgs, ... }:
 let
-  envFile = ./secrets/.env;
+  # Do not pass `./secrets/.env` directly: a path inside the flake resolves to
+  # <flake-source>/mross/hockey-pen-stats/secrets/.env, and the unit only holds
+  # a *textual* reference to it, so nix-gc (daily, --delete-older-than 10d)
+  # collects the source tree ~10 days after the last rebuild and docker then
+  # fails with "--env-file ...: no such file or directory".
+  # Materialising the file as its own store path makes it a real reference of
+  # the unit script, so the GC keeps it.
+  envContents = builtins.readFile ./secrets/.env;
+  envFile = pkgs.writeText "hockey-pen-stats.env" envContents;
 in
 {
+  # A clean clone without `git-crypt unlock` would silently ship the encrypted
+  # blob as the env file, which fails at runtime instead of at build time.
+  assertions = [
+    {
+      assertion = builtins.match "([A-Za-z_][A-Za-z0-9_]*=[^\n]*\n?)+" envContents != null;
+      message = "mross/hockey-pen-stats/secrets/.env is not plaintext KEY=VALUE lines; run `git-crypt unlock` before building.";
+    }
+  ];
+
   imports = [
     ../docker.nix
   ];
@@ -10,7 +27,7 @@ in
     services.docker-hockey-pen-stats.serviceConfig.Restart = lib.mkForce "on-failure";
 
     timers.hockey-pen-stats = {
-      description = "Trigger a backup of immich folders";
+      description = "Refresh hockey-pen-stats data";
 
       timerConfig = {
         OnCalendar = "*-*-* *:00:00";
