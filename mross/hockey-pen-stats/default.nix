@@ -24,7 +24,10 @@ in
     ../docker.nix
   ];
   systemd = {
-    services.docker-hockey-pen-stats.serviceConfig.Restart = lib.mkForce "on-failure";
+    # The timer already retries every hour. Restarting on failure made a failing
+    # login (hockeynet 429 / rate limit) loop every few seconds, which is what
+    # kept the source IP throttled, so let a failed run wait for the next tick.
+    services.docker-hockey-pen-stats.serviceConfig.Restart = lib.mkForce "no";
 
     timers.hockey-pen-stats = {
       description = "Refresh hockey-pen-stats data";
