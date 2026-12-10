@@ -43,6 +43,9 @@ in
   };
   virtualisation.oci-containers.containers."hockey-pen-stats" = {
     image = "ghcr.io/tchekda/hockeypenstats:main";
+    # The tag is mutable (`:main`), and `--pull missing` would keep using
+    # whatever image was first pulled, so CI builds would never reach the host.
+    pull = "always";
     user = "60:60";
     volumes = [
       "/var/www/hockey-pen-stats/:/app/data"
